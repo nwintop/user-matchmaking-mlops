@@ -1,0 +1,30 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: matchmaking-api
+  labels:
+    app: matchmaking-api
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: matchmaking-api
+
+  template:
+    metadata:
+      labels:
+        app: matchmaking-api
+
+    spec:
+      containers:
+        - name: matchmaking-api
+          image: nwintop/user-matchmaking-mlops:latest
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 8000
+              name: http

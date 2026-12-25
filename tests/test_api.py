@@ -47,10 +47,7 @@ def test_matchmaking_success():
         ]
     }
 
-    response = client.post(
-        "/matchmaking/select",
-        json=payload
-    )
+    response = client.post("/matchmaking/select", json=payload)
 
     assert response.status_code == 200
 
@@ -60,6 +57,10 @@ def test_matchmaking_success():
     assert result["selected_opponent"] in ["P1001", "P1002"]
     assert 0 <= result["win_probability"] <= 1
     assert result["fairness_score"] >= 0
+
+    expected_fairness = abs(result["win_probability"] - 0.5)
+
+    assert abs(result["fairness_score"] - expected_fairness) < 1e-9
 
 
 def test_invalid_win_rate():

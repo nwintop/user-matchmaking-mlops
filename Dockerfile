@@ -17,7 +17,8 @@ RUN pip install --upgrade pip \
 # Copy code and model with proper ownership in a single layer
 COPY --chown=appuser:appuser src/ ./src/
 COPY --chown=appuser:appuser models/matchmaking_model.pkl ./models/matchmaking_model.pkl
-
+RUN mkdir -p /app/data \
+    && chown -R appuser:appuser /app/data
 USER appuser
 
 EXPOSE 8000

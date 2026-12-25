@@ -1,0 +1,36 @@
+
+name: Matchmaking Data Drift Monitoring
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: "0 */6 * * *"
+
+jobs:
+  data-drift:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate reference data
+        run: |
+          python -m src.data.generate_data
+          python -m src.data.generate_matches
+          python -m src.data.build_features
+
+      - name: Run drift monitoring
+        run: |
+          python -m src.monitoring.check_drift

@@ -1,12 +1,33 @@
 
 import pandas as pd
 import joblib
+import os
+import pandas as pd
+import joblib
+import mlflow
+import mlflow.sklearn
 
 
 class MatchmakingEngine:
 
-    def __init__(self, model_path="models/matchmaking_model.pkl"):
+   def __init__(self, model_path="models/matchmaking_model.pkl"):
+
+    model_uri = os.getenv("MODEL_URI")
+
+    if model_uri:
+        mlflow.set_tracking_uri(
+            os.getenv(
+                "MLFLOW_TRACKING_URI",
+                "http://127.0.0.1:5000"
+            )
+        )
+
+        self.model = mlflow.sklearn.load_model(model_uri)
+        print(f"Loaded model from MLflow: {model_uri}")
+
+    else:
         self.model = joblib.load(model_path)
+        print(f"Loaded local model: {model_path}")
 
     def build_features(self, player_a, player_b):
 
