@@ -67,4 +67,59 @@ jobs:
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
 
-    
+  smoke-test:
+    needs: docker-build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pull Docker image
+        run: |
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:latest
+
+      - name: Start container
+        run: |
+          docker run -d \
+            --name matchmaking-api \
+            -p 8000:8000 \
+            ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:latest
+
+      - name: Test API health endpoint
+        run: |
+          for i in {1..15}; do
+            if curl -fsS http://localhost:8000/; then
+              echo "API is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "API health check failed"
+          docker logs matchmaking-api
+          exit 1
+
+      - name: Test matchmaking API
+        run: |
+          curl -f -X POST http://localhost:8000/matchmaking/select \
+            -H "Content-Type: application/json" \
+            -d '{
+              "player": {
+                "player_id": 1,
+                "elo_rating": 1200,
+                "games_played": 100,
+                "win_rate": 0.55,
+                "recent_win_rate": 0.60,
+                "avg_score": 75,
+                "quit_rate": 0.02
+              },
+              "candidates": [
+                {
+                  "player_id": 2,
+                  "elo_rating": 1210,
+                  "games_played": 90,
+                  "win_rate": 0.54,
+                  "recent_win_rate": 0.58,
+                  "avg_score": 73,
+                  "quit_rate": 0.03
+                }
+              ]
+            }'
