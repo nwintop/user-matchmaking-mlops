@@ -16,7 +16,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: drift
-              image: nwintop/user-matchmaking-mlops:latest
+              image: nwintop/user-matchmaking-mlops@sha256:ce64f7b8d16f3de6a3fc70573718dfec20308b8354463e01f60bc7187819d284
               command: ["python", "-m", "src.monitoring.drift_job"]
               envFrom:
                 - configMapRef:

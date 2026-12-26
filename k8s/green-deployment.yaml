@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: matchmaking-api
-          image: nwintop/user-matchmaking-mlops@sha256:d45ebc33d44e0c32d156fbbc5fc21832c2e5a98aa114957217bbc8d4672a854d
+          image: nwintop/user-matchmaking-mlops@sha256:ce64f7b8d16f3de6a3fc70573718dfec20308b8354463e01f60bc7187819d284
           imagePullPolicy: IfNotPresent
 
           ports:
