@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: matchmaking-config
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  MODEL_NAME: "MatchmakingModel"
+  MODEL_VERSION: "1"
+  DB_HOST: "postgres"
+# The matchmaking-secrets Secret (keys API_TOKEN and DB_PASSWORD) is created by
+# hand and never committed:
+#   kubectl create secret generic matchmaking-secrets \
+#     --from-literal=API_TOKEN=... --from-literal=DB_PASSWORD=...

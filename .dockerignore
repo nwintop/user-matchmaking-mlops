@@ -6,7 +6,10 @@ __pycache__/
 .vscode/
 notebooks/
 tests/
-data/
+data/*
+!data/processed/
+data/processed/*
+!data/processed/training_data.csv
 *.pyc
 .DS_Store
 .env

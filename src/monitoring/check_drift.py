@@ -1,11 +1,11 @@
 
-import sqlite3
 import json
 from pathlib import Path
 from datetime import datetime, timezone
 
 import pandas as pd
 
+from src.monitoring.db import connect
 from src.monitoring.drift_detector import calculate_psi
 
 
@@ -14,7 +14,6 @@ from src.monitoring.drift_detector import calculate_psi
 # --------------------------------------------------
 
 TRAINING_DATA = "data/processed/training_data.csv"
-PRODUCTION_DB = "data/predictions.db"
 HISTORY_FILE = Path("data/drift_history.csv")
 
 FEATURE_COLUMNS = [
@@ -40,19 +39,14 @@ training_df = pd.read_csv(TRAINING_DATA)
 # 3. Load production prediction data
 # --------------------------------------------------
 
-conn = sqlite3.connect(PRODUCTION_DB)
-
-try:
-    production_df = pd.read_sql_query(
-        """
+with connect() as conn:
+    rows = conn.execute("""
         SELECT features_json
         FROM predictions
         WHERE features_json IS NOT NULL
-        """,
-        conn
-    )
-finally:
-    conn.close()
+    """).fetchall()
+
+production_df = pd.DataFrame(rows, columns=["features_json"])
 
 
 if production_df.empty:

@@ -72,7 +72,9 @@ jobs:
           platforms: ${{ github.event_name == 'push' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: ${{ github.event_name == 'push' }}
           load: ${{ github.event_name == 'pull_request' }}
-          tags: ${{ github.event_name == 'push' && format('{0}/user-matchmaking-mlops:latest', secrets.DOCKERHUB_USERNAME) || 'user-matchmaking-mlops:ci' }}
+          tags: |
+            ${{ github.event_name == 'push' && format('{0}/user-matchmaking-mlops:latest', secrets.DOCKERHUB_USERNAME) || 'user-matchmaking-mlops:ci' }}
+            ${{ github.event_name == 'push' && format('{0}/user-matchmaking-mlops:{1}', secrets.DOCKERHUB_USERNAME, github.sha) || '' }}
           cache-from: type=gha,scope=matchmaking
           cache-to: type=gha,mode=max,scope=matchmaking
 
@@ -143,14 +145,14 @@ jobs:
     steps:
       - name: Pull Docker image
         run: |
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:latest
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:${{ github.sha }}
 
       - name: Start container
         run: |
           docker run -d \
             --name matchmaking-api \
             -p 8000:8000 \
-            ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/user-matchmaking-mlops:${{ github.sha }}
 
       - name: Test API health
         run: |

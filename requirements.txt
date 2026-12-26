@@ -8,4 +8,5 @@ scikit-learn==1.10.0
 joblib
 prometheus-client
 requests
-mlflow
+mlflow==3.19.0
+psycopg[binary]==3.3.11

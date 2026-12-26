@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: matchmaking-drift
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 240
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: drift
+              image: nwintop/user-matchmaking-mlops:latest
+              command: ["python", "-m", "src.monitoring.drift_job"]
+              envFrom:
+                - configMapRef:
+                    name: matchmaking-config
+                - secretRef:
+                    name: matchmaking-secrets
+              resources:
+                requests: {cpu: "100m", memory: "256Mi"}
+                limits: {cpu: "500m", memory: "512Mi"}

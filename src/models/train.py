@@ -12,7 +12,9 @@ from sklearn.metrics import (
 import mlflow
 import mlflow.sklearn
 
-mlflow.set_tracking_uri("http://127.0.0.1:5000")
+from src.mlops_config import MLFLOW_TRACKING_URI
+
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 mlflow.set_experiment("matchmaking-model")
 
 df = pd.read_csv('data/processed/training_data.csv')

@@ -15,10 +15,12 @@ RUN pip install --upgrade pip \
     && pip install -r requirements.txt
 
 # Copy code and model with proper ownership in a single layer
+RUN mkdir -p /app/data/processed /app/models \
+    && chown -R appuser:appuser /app/data /app/models
+
 COPY --chown=appuser:appuser src/ ./src/
 COPY --chown=appuser:appuser models/matchmaking_model.pkl ./models/matchmaking_model.pkl
-RUN mkdir -p /app/data \
-    && chown -R appuser:appuser /app/data
+COPY --chown=appuser:appuser data/processed/training_data.csv ./data/processed/training_data.csv
 USER appuser
 
 EXPOSE 8000

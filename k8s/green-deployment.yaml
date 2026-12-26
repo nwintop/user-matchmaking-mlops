@@ -1,0 +1,68 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: matchmaking-green
+  labels:
+    app: matchmaking-green
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: matchmaking-green
+
+  template:
+    metadata:
+      labels:
+        app: matchmaking-green
+
+    spec:
+      containers:
+        - name: matchmaking-api
+          image: nwintop/user-matchmaking-mlops@sha256:d45ebc33d44e0c32d156fbbc5fc21832c2e5a98aa114957217bbc8d4672a854d
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+              name: http
+
+          envFrom:
+            - configMapRef:
+                name: matchmaking-config
+            - secretRef:
+                name: matchmaking-secrets
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 24
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3

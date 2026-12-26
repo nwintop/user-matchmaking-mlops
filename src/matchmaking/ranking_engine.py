@@ -1,35 +1,41 @@
-
 import os
+from pathlib import Path
 
 import joblib
-import mlflow
-import mlflow.sklearn
 import pandas as pd
 
 
 class MatchmakingEngine:
 
-    def __init__(self, model_path="models/matchmaking_model.pkl"):
+    def __init__(self):
+        self.model_name = os.getenv("MODEL_NAME", "MatchmakingModel")
+        self.model_version = os.getenv("MODEL_VERSION", "1")
 
-        model_uri = os.getenv("MODEL_URI")
-
-        if model_uri:
-            mlflow.set_tracking_uri(
-                os.getenv(
-                    "MLFLOW_TRACKING_URI",
-                    "http://127.0.0.1:5000"
+        model_path = Path(
+            os.getenv(
+                "MODEL_PATH",
+                str(
+                    Path(__file__).resolve().parents[2]
+                    / "models"
+                    / "matchmaking_model.pkl"
                 )
             )
+        )
 
-            self.model = mlflow.sklearn.load_model(model_uri)
-            print(f"Loaded model from MLflow: {model_uri}")
+        if not model_path.is_file():
+            raise FileNotFoundError(
+                f"Model artifact not found: {model_path}"
+            )
 
-        else:
-            self.model = joblib.load(model_path)
-            print(f"Loaded local model: {model_path}")
+        self.model = joblib.load(model_path)
+
+        print(
+            f"Loaded model: {self.model_name}, "
+            f"version: {self.model_version}, "
+            f"path: {model_path}"
+        )
 
     def build_features(self, player_a, player_b):
-
         return pd.DataFrame([{
             "elo_difference": (
                 player_a["elo_rating"] - player_b["elo_rating"]
@@ -52,22 +58,17 @@ class MatchmakingEngine:
         }])
 
     def predict_win_probability(self, player_a, player_b):
-
         features = self.build_features(player_a, player_b)
-
         probability = self.model.predict_proba(features)[0][1]
-
         return probability
 
     def select_opponent(self, player_a, candidates):
-
         if not candidates:
             raise ValueError("No candidates available")
 
         results = []
 
         for candidate in candidates:
-
             probability = self.predict_win_probability(
                 player_a,
                 candidate
@@ -82,5 +83,4 @@ class MatchmakingEngine:
             })
 
         results.sort(key=lambda x: x["fairness_score"])
-
         return results[0]

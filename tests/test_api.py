@@ -106,4 +106,5 @@ def test_empty_candidates():
         json=payload
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 400
+    assert response.json()["detail"] == "No candidates available"

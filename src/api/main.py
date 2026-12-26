@@ -1,33 +1,39 @@
-
-from fastapi import FastAPI, HTTPException
-from pydantic import Field,BaseModel
-from src.matchmaking.ranking_engine import MatchmakingEngine
-import logging
-from src.monitoring.prediction_logger import PredictionLogger
-from fastapi import Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+
+import logging
+
+from src.matchmaking.ranking_engine import MatchmakingEngine
+from src.monitoring.prediction_logger import PredictionLogger
+
 from src.monitoring.metrics import (
+    MATCHMAKING_ERRORS,
     MATCHMAKING_REQUESTS,
     MATCHMAKING_PREDICTIONS,
     MATCHMAKING_REQUEST_DURATION,
-    MATCHMAKING_FAIRNESS_SCORE
-
+    MATCHMAKING_FAIRNESS_SCORE,
+    MATCHMAKING_MODEL_INFO,
+)
+from src.monitoring.prometheus_drift import publish_drift_metrics
+from src.monitoring.prometheus_performance import (
+    refresh_model_performance_metrics
 )
 
-import mlflow
-import mlflow.sklearn
-
-logging.basicConfig(level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s - %(message)s"
+)
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Player Matchmaking API",
     description="ML-powered player matchmaking service",
-    version="1.0.0"
+    version="1.0.0",
 )
+
 
 class Player(BaseModel):
     player_id: str
@@ -41,29 +47,32 @@ class Player(BaseModel):
 
 class MatchmakingRequest(BaseModel):
     player: Player
-    candidates: list[Player] 
+    candidates: list[Player]
 
+
+# Initialize model and prediction logger
+engine = MatchmakingEngine()
+prediction_logger = PredictionLogger()
+
+MATCHMAKING_MODEL_INFO.labels(
+    model_name=engine.model_name,
+    model_version=engine.model_version
+).set(1)
 
 
 @app.get("/")
 def health_check():
     return {
         "status": "healthy",
-        "service": "player-matchmaking-api"
+        "service": "player-matchmaking-api",
+        "model_name": engine.model_name,
+        "model_version": engine.model_version
     }
-
-
-
-
-# Load the model once when the application starts
-engine = MatchmakingEngine()
-prediction_logger = PredictionLogger()
 
 
 @app.post("/matchmaking/select")
 def select_match(request: MatchmakingRequest):
 
-    # 1. Count incoming matchmaking requests
     MATCHMAKING_REQUESTS.inc()
 
     player = request.player.model_dump()
@@ -74,49 +83,83 @@ def select_match(request: MatchmakingRequest):
     ]
 
     try:
-        # 2. Measure model inference duration
+        if not candidates:
+            raise ValueError("No candidates available")
+
+        # Run matchmaking inference
         with MATCHMAKING_REQUEST_DURATION.time():
             result = engine.select_opponent(player, candidates)
 
-        # 3. Count successful predictions
-        MATCHMAKING_PREDICTIONS.inc()
-
-        # 4. Track the latest fairness score
-        MATCHMAKING_FAIRNESS_SCORE.set(
-            result["fairness_score"]
+        # Find the selected candidate
+        selected_candidate = next(
+            candidate
+            for candidate in candidates
+            if candidate["player_id"] == result["player_id"]
         )
 
-        # 5. Save prediction to SQLite
+        # Store model input features
+        feature_row = engine.build_features(
+            player,
+            selected_candidate
+        ).to_dict(orient="records")[0]
+
+        features = {
+            key: float(value)
+            for key, value in feature_row.items()
+        }
+
+        # Save prediction with model version and features
         prediction_logger.log_prediction(
             player_id=player["player_id"],
             selected_opponent=result["player_id"],
             win_probability=result["win_probability"],
-            fairness_score=result["fairness_score"]
+            fairness_score=result["fairness_score"],
+            features=features,
+            model_version=engine.model_version
         )
 
-        # 6. Write prediction to application logs
-        logger.info(
-            "Matchmaking prediction completed | "
-            "player_id=%s | selected_opponent=%s | "
-            "win_probability=%.4f | fairness_score=%.4f",
-            player["player_id"],
-            result["player_id"],
-            result["win_probability"],
+        MATCHMAKING_PREDICTIONS.inc()
+
+        MATCHMAKING_FAIRNESS_SCORE.set(
             result["fairness_score"]
         )
 
+        logger.info(
+            "Matchmaking prediction completed | "
+            "player_id=%s | selected_opponent=%s | "
+            "win_probability=%.4f | fairness_score=%.4f | "
+            "model_version=%s",
+            player["player_id"],
+            result["player_id"],
+            result["win_probability"],
+            result["fairness_score"],
+            engine.model_version
+        )
+
+        return {
+            "player_id": player["player_id"],
+            "selected_opponent": result["player_id"],
+            "win_probability": result["win_probability"],
+            "fairness_score": result["fairness_score"],
+            "model_version": engine.model_version
+        }
+
     except ValueError as exc:
+        logger.warning("Invalid matchmaking request: %s", exc)
+
         raise HTTPException(
-            status_code=500,
+            status_code=400,
             detail=str(exc)
         ) from exc
 
-    return {
-        "player_id": player["player_id"],
-        "selected_opponent": result["player_id"],
-        "win_probability": result["win_probability"],
-        "fairness_score": result["fairness_score"]
-    }
+    except Exception as exc:
+        MATCHMAKING_ERRORS.inc()
+        logger.exception("Unexpected matchmaking error")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Internal matchmaking error"
+        ) from exc
 
 
 @app.get("/monitoring/predictions")
@@ -135,16 +178,22 @@ def get_prediction_history(
 
 @app.get("/monitoring/metrics")
 def get_monitoring_metrics():
+    return prediction_logger.get_monitoring_metrics()
 
-    metrics = prediction_logger.get_monitoring_metrics()
-
-    return metrics
 
 @app.get("/metrics", include_in_schema=False)
 def prometheus_metrics():
+
+    try:
+        refresh_model_performance_metrics()
+
+        latest = prediction_logger.latest_drift_run()
+        if latest:
+            publish_drift_metrics(*latest)
+    except Exception:
+        logger.exception("Failed to refresh monitoring metrics")
 
     return Response(
         content=generate_latest(),
         headers={"Content-Type": CONTENT_TYPE_LATEST}
     )
-
