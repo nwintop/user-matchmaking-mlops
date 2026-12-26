@@ -6,7 +6,7 @@ import os
 from mlflow import MlflowClient
 
 from src.mlops_config import MLFLOW_TRACKING_URI, MODEL_NAME
-from src.monitoring.prometheus_drift import refresh_drift_metrics
+from src.monitoring.prometheus_drift import compute_drift
 from src.monitoring.retraining_decision import (
     evaluate_retraining_decision,
 )
@@ -29,7 +29,7 @@ def get_registered_versions(client):
 
 def run_retraining_pipeline():
 
-    drift_results = refresh_drift_metrics()
+    drift_results = compute_drift()
 
     decision = evaluate_retraining_decision(drift_results)
 
